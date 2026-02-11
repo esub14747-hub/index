@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Construction Measurement System</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+body {font-family:'Inter',sans-serif;}
+/* Custom scrollbar */
+.custom-scrollbar::-webkit-scrollbar{height:8px;width:8px}
+.custom-scrollbar::-webkit-scrollbar-track{background:#f1f5f9}
+.custom-scrollbar::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:4px}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover{background:#94a3b8}
+/* Tabs */
+.tab-content{display:none;animation:fadeIn .3s ease}
+.tab-content.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+/* Input focus */
+.input-field:focus{box-shadow:0 0 0 3px rgba(59,130,246,.2)}
+</style>
+</head>
+
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+<header class="bg-white border-b border-slate-200 sticky top-0 z-20 shadow-sm">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between h-16 items-center">
+    <div class="flex items-center gap-3">
+        <div class="bg-blue-600 text-white p-2 rounded-lg"><i class="fa-solid fa-ruler-combined"></i></div>
+        <h1 class="text-xl font-bold text-slate-800 tracking-tight">SiteMeasure <span class="text-blue-600">Pro</span></h1>
+    </div>
+
+    <!-- Nav tabs (now 3) -->
+    <nav class="flex space-x-1 bg-slate-100 p-1 rounded-xl">
+        <button onclick="switchTab('measurement')" id="tab-btn-measurement"
+                class="px-4 py-2 rounded-lg text-sm font-medium bg-white text-blue-600 shadow-sm">
+            <i class="fa-solid fa-pen-to-square mr-2"></i>Measurement
+        </button>
+        <button onclick="switchTab('export')" id="tab-btn-export"
+                class="px-4 py-2 rounded-lg text-sm font-medium text-slate-500 hover:text-slate-700">
+            <i class="fa-solid fa-file-export mr-2"></i>Export Data
+        </button>
+        <button onclick="switchTab('import')" id="tab-btn-import"
+                class="px-4 py-2 rounded-lg text-sm font-medium text-slate-500 hover:text-slate-700">
+            <i class="fa-solid fa-cloud-download-alt mr-2"></i>Import Data
+        </button>
+    </nav>
+</div>
+</header>
+
+<main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
+
+   <!-- ==== TAB 1 – MEASUREMENT ==== -->
+   <div id="tab-measurement" class="tab-content active">
+      <!-- Form card -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mb-8">
+         <div class="bg-slate-50 px-6 py-4 border-b border-slate-200 flex justify-between items-center">
+            <h2 class="font-semibold text-slate-700 flex items-center gap-2"><i class="fa-solid fa-circle-plus text-blue-500"></i> New Entry</h2>
+            <span id="form-status" class="text-xs font-medium px-2 py-1 rounded bg-slate-200 text-slate-600 hidden">
+               Editing Record #<span id="edit-id-display"></span>
+            </span>
+         </div>
+
+         <form id="measurementForm" onsubmit="event.preventDefault();" class="p-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+
+               <!-- Column 1 – basic info -->
+               <div class="space-y-4">
+                  <div>
+                     <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Side</label>
+                     <select id="side" class="input-field w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+                        <option value="R/S">R/S (Right Side)</option>
+                        <option value="L/S">L/S (Left Side)</option>
+                     </select>
+                  </div>
+
+                  <div>
+                     <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Item Description</label>
+                     <select id="itemDesc"
+                             class="input-field w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500"
+                             onchange="toggleStepField()">
+                        <option value="PCC 30%">PCC 30%</option>
+                        <option value="PCC Slab">PCC Slab</option>
+                        <option value="PCC Wall 1:3:6">PCC Wall 1:3:6</option>   <!-- NEW ITEM -->
+                     </select>
+                  </div>
+
+                  <!-- Step field – shown only for items that need a step -->
+                  <div id="stepFieldContainer" class="transition-all duration-300 overflow-hidden"
+                       style="max-height:0;opacity:0;">
+                     <label class="block text-xs font-semibold text-amber-600 uppercase mb-1">Step Number</label>
+                     <input type="number" id="stepNumber" min="1" value="1"
+                            class="input-field w-full bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-sm font-bold text-amber-700 focus:outline-none focus:border-amber-500">
+                  </div>
+
+                  <div>
+                     <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Numbers</label>
+                     <input type="number" id="numbers" value="1" min="1"
+                            class="input-field w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500"
+                            oninput="calculateQty()">
+                  </div>
+               </div>
+
+               <!-- Column 2 – stations -->
+               <div class="space-y-4">
+                  <div>
+                     <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">From Station</label>
+                     <input type="text" id="fromSt" placeholder="e.g. 0+00"
+                            class="input-field w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+                  </div>
+                  <div>
+                     <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">To Station</label>
+                     <input type="text" id="toSt" placeholder="e.g. 1+50"
+                            class="input-field w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+                  </div>
+                  <div>
+                     <label class="block text-xs font-semibold text-blue-600 uppercase mb-1">Length (Auto/Edit)</label>
+                     <input type="number" step="0.01" id="length"
+                            class="input-field w-full bg-blue-50 border border-blue-200 rounded-lg px-3 py-2 text-sm font-bold text-blue-700 focus:outline-none focus:border-blue-500"
+                            placeholder="Auto or Type">
+                     <p class="text-[10px] text-slate-400 mt-1">Auto‑filled from stations, but editable</p>
+                  </div>
+               </div>
+
+               <!-- Column 3 – widths -->
+               <div class="space-y-4">
+                  <div class="grid grid-cols-2 gap-2">
+                     <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Width 1</label>
+                        <input type="number" step="0.01" id="width1"
+                               class="input-field w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500"
+                               oninput="calculateAvg('width')">
+                     </div>
+                     <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Width 2</label>
+                        <input type="number" step="0.01" id="width2"
+                               class="input-field w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500"
+                               oninput="calculateAvg('width')">
+                     </div>
+                  </div>
+                  <div>
+                     <label class="block text-xs font-semibold text-blue-600 uppercase mb-1">Avg. Width</label>
+                     <input type="number" id="avgWidth" readonly
+                            class="w-full bg-blue-50 border border-blue-100 rounded-lg px-3 py-2 text-sm font-bold text-blue-700">
+                  </div>
+               </div>
+
+               <!-- Column 4 – heights & quantity -->
+               <div class="space-y-4">
+                  <div class="grid grid-cols-2 gap-2">
+                     <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Height 1</label>
+                        <input type="number" step="0.01" id="height1"
+                               class="input-field w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500"
+                               oninput="calculateAvg('height')">
+                     </div>
+                     <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Height 2</label>
+                        <input type="number" step="0.01" id="height2"
+                               class="input-field w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500"
+                               oninput="calculateAvg('height')">
+                     </div>
+                  </div>
+                  <div>
+                     <label class="block text-xs font-semibold text-blue-600 uppercase mb-1">Avg. Height</label>
+                     <input type="number" id="avgHeight" readonly
+                            class="w-full bg-blue-50 border border-blue-100 rounded-lg px-3 py-2 text-sm font-bold text-blue-700">
+                  </div>
+                  <div class="pt-2 border-t border-slate-100">
+                     <label class="block text-xs font-semibold text-emerald-600 uppercase mb-1">Total Quantity</label>
+                     <div class="relative">
+                        <input type="number" id="quantity" readonly
+                               class="w-full bg-emerald-50 border border-emerald-100 rounded-lg px-3 py-2 text-lg font-bold text-emerald-700">
+                        <span class="absolute right-3 top-2 text-xs text-emerald-600 font-medium">m³</span>
+                     </div>
+                  </div>
+               </div>
+            </div>
+
+            <!-- Action buttons – including the new sync button(s) -->
+            <div class="mt-8 flex flex-wrap gap-3 justify-end border-t border-slate-100 pt-6">
+                <button type="button" onclick="resetForm()"
+                        class="px-4 py-2 rounded-lg text-slate-600 hover:bg-slate-100 font-medium text-sm transition-colors">
+                    <i class="fa-solid fa-rotate-left mr-2"></i>Reset
+                </button>
+
+                <button type="button" onclick="saveRecord(false)"
+                        class="px-6 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm shadow-md shadow-blue-200 transition-all transform active:scale-95">
+                    <i class="fa-solid fa-save mr-2"></i>Save Record
+                </button>
+
+                <button type="button" onclick="saveRecord(true)"
+                        class="px-6 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-sm shadow-md shadow-indigo-200 transition-all transform active:scale-95 flex items-center">
+                    Save &amp; Next <i class="fa-solid fa-arrow-right ml-2"></i>
+                </button>
+
+                <!-- NEW – Sync to Google Sheet -->
+                <button type="button" id="btn-sync-create"
+                        class="px-6 py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white font-medium text-sm shadow-md shadow-green-200 transition-all transform active:scale-95 flex items-center">
+                    <i class="fa-solid fa-cloud-arrow-up mr-2"></i>Sync to Google Sheet
+                </button>
+
+                <!-- NEW – Sync now (visible after a sheet exists) -->
+                <button type="button" id="btn-sync-now" style="display:none"
+                        class="px-6 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-medium text-sm shadow-md shadow-teal-200 transition-all transform active:scale-95 flex items-center">
+                    <i class="fa-solid fa-sync mr-2"></i>Sync now
+                </button>
+            </div>
+         </form>
+      </div>
+
+      <!-- Saved Records table -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+         <div class="px-6 py-4 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
+            <h3 class="font-semibold text-slate-700">Saved Records</h3>
+            <span id="record-count" class="text-xs bg-slate-200 text-slate-600 px-2 py-1 rounded-full font-medium">0 Records</span>
+         </div>
+
+         <div class="overflow-x-auto custom-scrollbar">
+            <table class="w-full text-left border-collapse">
+               <thead>
+                 <tr class="bg-slate-50 text-xs font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-200">
+                    <th class="px-4 py-3 w-12 text-center">S/No</th>
+                    <th class="px-4 py-3">Side</th>
+                    <th class="px-4 py-3">Item</th>
+                    <th class="px-4 py-3">Step</th>
+                    <th class="px-4 py-3">From</th>
+                    <th class="px-4 py-3">To</th>
+                    <th class="px-4 py-3 text-right">Qty</th>
+                    <th class="px-4 py-3 text-center w-32">Actions</th>
+                 </tr>
+               </thead>
+               <tbody id="recordsTableBody" class="text-sm divide-y divide-slate-100">
+                 <tr id="empty-state">
+                    <td colspan="8" class="px-4 py-12 text-center text-slate-400">
+                        <i class="fa-regular fa-folder-open text-3xl mb-2 opacity-50"></i>
+                        <p>No records saved yet.</p>
+                    </td>
+                 </tr>
+               </tbody>
+            </table>
+         </div>
+      </div>
+   </div>
+
+   <!-- ==== TAB 2 – EXPORT ==== -->
+   <div id="tab-export" class="tab-content">
+      <div class="max-w-2xl mx-auto bg-white rounded-xl shadow-sm border border-slate-200 p-8 text-center">
+         <div class="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl">
+            <i class="fa-solid fa-file-excel"></i>
+         </div>
+         <h2 class="text-2xl font-bold text-slate-800 mb-2">Export Measurements</h2>
+         <p class="text-slate-500 mb-8">Download all current measurement data as an Excel‑compatible spreadsheet (.xlsx format via CSV).</p>
+
+         <div class="bg-slate-50 rounded-lg p-4 mb-8 text-left text-sm border border-slate-200">
+            <div class="flex justify-between mb-2"><span class="text-slate-500">Total Records:</span><span class="font-bold text-slate-800" id="export-count">0</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">Total Volume:</span><span class="font-bold text-slate-800" id="export-volume">0 m³</span></div>
+         </div>
+
+         <button onclick="exportToExcel()"
+                 class="w-full py-3 bg-green-600 hover:bg-green-700 text-white rounded-lg font-semibold shadow-lg shadow-green-200 transition-all transform active:scale-95 flex items-center justify-center gap-2">
+            <i class="fa-solid fa-download"></i> Download Excel File
+         </button>
+         <p class="mt-4 text-xs text-slate-400">File will be saved as 'measurements.xlsx'</p>
+      </div>
+   </div>
+
+   <!-- ==== TAB 3 – IMPORT (Google‑Sheet) ==== -->
+   <div id="tab-import" class="tab-content">
+      <div class="max-w-2xl mx-auto bg-white rounded-xl shadow-sm border border-slate-200 p-8 text-center">
+         <div class="w-16 h-16 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl">
+            <i class="fa-solid fa-cloud-download-alt"></i>
+         </div>
+         <h2 class="text-2xl font-bold text-slate-800 mb-2">Import from Google Sheet</h2>
+         <p class="text-slate-500 mb-6">
+            The latest data saved in the linked Google Sheet will be loaded here.
+         </p>
+         <button onclick="loadFromSheet()" class="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium transition-all">
+            <i class="fa-solid fa-sync mr-2"></i>Refresh from Sheet
+         </button>
+
+         <div class="mt-8 overflow-x-auto custom-scrollbar">
+            <table class="w-full text-left border-collapse">
+               <thead>
+                  <tr class="bg-slate-50 text-xs font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-200">
+                     <th class="px-4 py-3 w-12 text-center">S/No</th>
+                     <th class="px-4 py-3">Side</th>
+                     <th class="px-4 py-3">Item</th>
+                     <th class="px-4 py-3">Step</th>
+                     <th class="px-4 py-3">From</th>
+                     <th class="px-4 py-3">To</th>
+                     <th class="px-4 py-3 text-right">Qty</th>
+                  </tr>
+               </thead>
+               <tbody id="importTableBody" class="text-sm divide-y divide-slate-100">
+                  <tr id="import-empty">
+                     <td colspan="7" class="px-4 py-12 text-center text-slate-400">
+                        <i class="fa-regular fa-folder-open text-3xl mb-2 opacity-50"></i>
+                        <p>No data loaded yet.</p>
+                     </td>
+                  </tr>
+               </tbody>
+            </table>
+         </div>
+      </div>
+   </div>
+
+</main>
+
+<script>
+/* --------------------------------------------------------------
+   CONFIG – replace with the URL you got after deploying the Apps‑Script
+   -------------------------------------------------------------- */
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx3AETKDoArExn-LodLPI4dJIblUWNgtf155yyDq8Te3w1qBj_BJgoelQbPmTmuwrxArw/exec'; // ←‑‑‑‑‑‑‑‑‑‑‑‑‑‑‑‑‑‑‑
+let googleSheetId = null;           // will be filled after we create the sheet
+
+/* ---------- GLOBAL STATE ---------- */
+let records   = [];                 // local rows
+let editingId = null;               // id of the row we are editing
+
+/* ---------- TAB LOGIC ---------- */
+function switchTab(tabName) {
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+    document.getElementById(`tab-${tabName}`).classList.add('active');
+
+    const btnMeasure = document.getElementById('tab-btn-measurement');
+    const btnExport  = document.getElementById('tab-btn-export');
+    const btnImport  = document.getElementById('tab-btn-import');
+
+    // reset all buttons
+    btnMeasure.className = "px-4 py-2 rounded-lg text-sm font-medium text-slate-500 hover:text-slate-700";
+    btnExport.className  = "px-4 py-2 rounded-lg text-sm font-medium text-slate-500 hover:text-slate-700";
+    btnImport.className  = "px-4 py-2 rounded-lg text-sm font-medium text-slate-500 hover:text-slate-700";
+
+    if (tabName === 'measurement') {
+        btnMeasure.className = "px-4 py-2 rounded-lg text-sm font-medium bg-white text-blue-600 shadow-sm";
+    } else if (tabName === 'export') {
+        btnExport.className = "px-4 py-2 rounded-lg text-sm font-medium bg-white text-green-600 shadow-sm";
+        // update export stats
+        document.getElementById('export-count').innerText = records.length;
+        const totalVol = records.reduce((s,r)=>s+parseFloat(r.quantity),0).toFixed(2);
+        document.getElementById('export-volume').innerText = `${totalVol} m³`;
+    } else if (tabName === 'import') {
+        btnImport.className = "px-4 py-2 rounded-lg text-sm font-medium bg-white text-indigo-600 shadow-sm";
+        renderImportTable();
+    }
+}
+
+/* --------------------------------------------------------------
+   CALCULATION LOGIC
+   -------------------------------------------------------------- */
+function calculateAvg(type){
+    const w1 = parseFloat(document.getElementById('width1').value)||0;
+    const w2 = parseFloat(document.getElementById('width2').value)||0;
+    const h1 = parseFloat(document.getElementById('height1').value)||0;
+    const h2 = parseFloat(document.getElementById('height2').value)||0;
+
+    if (type==='width'){
+        document.getElementById('avgWidth').value = ((w1+w2)/2).toFixed(3);
+    } else if (type==='height'){
+        document.getElementById('avgHeight').value = ((h1+h2)/2).toFixed(3);
+    }
+    calculateQty();
+}
+
+/* Parse “0+00”-style stations → metres */
+function parseStationsToLength(){
+    const fromVal = document.getElementById('fromSt').value.trim();
+    const toVal   = document.getElementById('toSt').value.trim();
+    const lengthF = document.getElementById('length');
+
+    if (!fromVal || !toVal) return;
+
+    const parseStation = (s)=> {
+        if (s.includes('+')){
+            const [km,m] = s.split('+');
+            return parseFloat(km)*100 + parseFloat(m);
+        }
+        return parseFloat(s);
+    };
+    const fromNum = parseStation(fromVal);
+    const toNum   = parseStation(toVal);
+    if (isNaN(fromNum) || isNaN(toNum)) return;
+
+    const len = Math.abs(toNum - fromNum);
+    lengthF.value = len.toFixed(2);
+    lengthF.dataset.auto = 'true';
+}
+
+/* Quantity = length × avgWidth × avgHeight × numbers */
+function calculateQty(){
+    // Auto‑fill length first if still marked as “auto”
+    const lengthFld = document.getElementById('length');
+    if (!lengthFld.value || lengthFld.dataset.auto === 'true'){
+        parseStationsToLength();
+    }
+    const length   = parseFloat(lengthFld.value)||0;
+    const avgW     = parseFloat(document.getElementById('avgWidth').value)||0;
+    const avgH     = parseFloat(document.getElementById('avgHeight').value)||0;
+    const numbers  = parseFloat(document.getElementById('numbers').value)||0;
+
+    const qty = length * avgW * avgH * numbers;
+    document.getElementById('quantity').value = isNaN(qty) ? '' : qty.toFixed(2);
+}
+
+/* --------------------------------------------------------------
+   STEP FIELD – show for items that need it
+   -------------------------------------------------------------- */
+function toggleStepField(){
+    const item = document.getElementById('itemDesc').value;
+    const stepContainer = document.getElementById('stepFieldContainer');
+    const stepInput     = document.getElementById('stepNumber');
+
+    const itemsWithStep = ['PCC 30%','PCC Wall 1:3:6'];   // <- add any new ones here
+    if (itemsWithStep.includes(item)){
+        stepContainer.style.maxHeight = '100px';
+        stepContainer.style.opacity   = '1';
+        stepContainer.style.marginTop = '1rem';
+        stepInput.disabled = false;
+    } else {
+        stepContainer.style.maxHeight = '0';
+        stepContainer.style.opacity   = '0';
+        stepContainer.style.marginTop = '0';
+        stepInput.disabled = true;
+        stepInput.value = '';
+    }
+}
+toggleStepField();   // init on page load
+
+/* --------------------------------------------------------------
+   CRUD OPERATIONS
+   -------------------------------------------------------------- */
+function findRecordIndex(id){ return records.findIndex(r=>r.id===id); }
+
+async function saveRecord(isNext=false){
+    // ---------- VALIDATION ----------
+    const side   = document.getElementById('side').value;
+    const item   = document.getElementById('itemDesc').value;
+    const fromSt = document.getElementById('fromSt').value;
+    const toSt   = document.getElementById('toSt').value;
+
+    if (!fromSt || !toSt){
+        alert('Please fill Station information (From and To)');
+        return;
+    }
+    if (!document.getElementById('length').value){
+        alert('Please enter Length or check Station values');
+        return;
+    }
+
+    // ---------- BUILD RECORD ----------
+    const record = {
+        id: editingId || Date.now(),
+        sno: editingId ? findRecordIndex(editingId)+1 : records.length+1,
+        side,
+        item,
+        step: (['PCC 30%','PCC Wall 1:3:6'].includes(item))
+                ? (document.getElementById('stepNumber').value || '1')
+                : '-',
+        fromSt,
+        toSt,
+        numbers: document.getElementById('numbers').value || 1,
+        length: document.getElementById('length').value || 0,
+        width1: document.getElementById('width1').value || 0,
+        width2: document.getElementById('width2').value || 0,
+        avgWidth: document.getElementById('avgWidth').value || 0,
+        height1: document.getElementById('height1').value || 0,
+        height2: document.getElementById('height2').value || 0,
+        avgHeight: document.getElementById('avgHeight').value || 0,
+        quantity: document.getElementById('quantity').value || 0,
+        synced: false               // <-- NEW flag
+    };
+
+    if (editingId){
+        const idx = records.findIndex(r=>r.id===editingId);
+        if (idx!==-1) records[idx]=record;
+        editingId=null;
+        document.getElementById('form-status').classList.add('hidden');
+    } else {
+        records.push(record);
+    }
+
+    renderTable();
+
+    // ---- SEND TO GOOGLE SHEET (if a sheet has been linked) ----
+    if (googleSheetId){
+        await appendRowsToSheet([record]);    // async – on error we keep synced===false
+    }
+
+    if (isNext){
+        // keep the “next” values
+        const curTo   = document.getElementById('toSt').value;
+        const curW2   = document.getElementById('width2').value;
+        const curH2   = document.getElementById('height2').value;
+        const curItem = document.getElementById('itemDesc').value;
+        const curSide = document.getElementById('side').value;
+        const curStep = document.getElementById('stepNumber').value;
+
+        resetForm();
+
+        document.getElementById('fromSt').value = curTo;
+        document.getElementById('width1').value = curW2;
+        document.getElementById('height1').value = curH2;
+        document.getElementById('itemDesc').value = curItem;
+        document.getElementById('side').value = curSide;
+        document.getElementById('stepNumber').value = curStep;
+        toggleStepField();
+
+        // Length will be auto‑calculated from the new stations
+        document.getElementById('length').dataset.auto='true';
+        calculateAvg('width');
+        calculateAvg('height');
+        calculateQty();
+        document.getElementById('toSt').focus();
+    } else {
+        resetForm();
+    }
+}
+
+/* Edit a row – fills the form & marks it as “unsynced” if you later change it */
+function editRecord(id){
+    const rec = records.find(r=>r.id===id);
+    if (!rec) return;
+
+    editingId=id;
+    document.getElementById('side').value=rec.side;
+    document.getElementById('itemDesc').value=rec.item;
+    toggleStepField();
+    if (rec.item!=='PCC Slab' && rec.step!=='-'){
+        document.getElementById('stepNumber').value=rec.step;
+    } else {
+        document.getElementById('stepNumber').value='1';
+    }
+    document.getElementById('fromSt').value=rec.fromSt;
+    document.getElementById('toSt').value=rec.toSt;
+    document.getElementById('numbers').value=rec.numbers;
+    document.getElementById('length').value=rec.length;
+    document.getElementById('length').dataset.auto='false';
+
+    document.getElementById('width1').value=rec.width1;
+    document.getElementById('width2').value=rec.width2;
+    document.getElementById('avgWidth').value=rec.avgWidth;
+    document.getElementById('height1').value=rec.height1;
+    document.getElementById('height2').value=rec.height2;
+    document.getElementById('avgHeight').value=rec.avgHeight;
+    document.getElementById('quantity').value=rec.quantity;
+
+    // editing → we must re‑sync later
+    rec.synced = false;
+
+    document.getElementById('form-status').classList.remove('hidden');
+    document.getElementById('edit-id-display').innerText=rec.sno;
+    window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function copyRecord(id){
+    const src = records.find(r=>r.id===id);
+    if (!src) return;
+    const copy = {...src, id:Date.now(), sno:records.length+1, synced:false};
+    records.push(copy);
+    renderTable();
+}
+
+function deleteRecord(id){
+    if (confirm('Are you sure you want to delete this record?')){
+        records = records.filter(r=>r.id!==id);
+        records.forEach((r,i)=>r.sno=i+1);
+        renderTable();
+        if (editingId===id) resetForm();
+    }
+}
+
+/* Reset the whole form */
+function resetForm(){
+    document.getElementById('measurementForm').reset();
+    document.getElementById('numbers').value=1;
+    document.getElementById('stepNumber').value='1';
+    document.getElementById('form-status').classList.add('hidden');
+    document.getElementById('length').dataset.auto='true';
+    editingId=null;
+
+    // clear calculated fields
+    document.getElementById('avgWidth').value='';
+    document.getElementById('avgHeight').value='';
+    document.getElementById('quantity').value='';
+    document.getElementById('length').value='';
+
+    toggleStepField();
+}
+
+/* Render the main table */
+function renderTable(){
+    const tbody = document.getElementById('recordsTableBody');
+    const badge = document.getElementById('record-count');
+    badge.innerText = `${records.length} Records`;
+
+    if (records.length===0){
+        tbody.innerHTML = `
+            <tr id="empty-state">
+                <td colspan="8" class="px-4 py-12 text-center text-slate-400">
+                    <i class="fa-regular fa-folder-open text-3xl mb-2 opacity-50"></i>
+                    <p>No records saved yet.</p>
+                </td>
+            </tr>`;
+        return;
+    }
+
+    tbody.innerHTML = '';
+    records.forEach(r=>{
+        const tr=document.createElement('tr');
+        tr.className="hover:bg-slate-50 transition-colors border-b border-slate-100 group";
+        tr.innerHTML=`
+            <td class="px-4 py-3 text-center font-medium text-slate-600">${r.sno}</td>
+            <td class="px-4 py-3"><span class="px-2 py-1 rounded text-xs font-medium ${r.side==='R/S'?'bg-blue-100 text-blue-700':'bg-purple-100 text-purple-700'}">${r.side}</span></td>
+            <td class="px-4 py-3 font-medium text-slate-700">${r.item}</td>
+            <td class="px-4 py-3 text-center"><span class="px-2 py-1 rounded text-xs font-bold ${r.step!=='-'?'bg-amber-100 text-amber-700':'text-slate-300'}">${r.step}</span></td>
+            <td class="px-4 py-3 text-slate-600 font-mono text-xs">${r.fromSt}</td>
+            <td class="px-4 py-3 text-slate-600 font-mono text-xs">${r.toSt}</td>
+            <td class="px-4 py-3 text-right font-bold text-emerald-600">${parseFloat(r.quantity).toFixed(2)}</td>
+            <td class="px-4 py-3 text-center">
+                <div class="flex justify-center gap-2 opacity-80 group-hover:opacity-100 transition-opacity">
+                    <button onclick="editRecord(${r.id})" class="p-1.5 text-blue-600 hover:bg-blue-50 rounded" title="Edit"><i class="fa-solid fa-pen"></i></button>
+                    <button onclick="copyRecord(${r.id})" class="p-1.5 text-slate-500 hover:bg-slate-100 rounded" title="Copy"><i class="fa-solid fa-copy"></i></button>
+                    <button onclick="deleteRecord(${r.id})" class="p-1.5 text-red-500 hover:bg-red-50 rounded" title="Delete"><i class="fa-solid fa-trash"></i></button>
+                </div>
+            </td>`;
+        tbody.appendChild(tr);
+    });
+}
+
+/* --------------------------------------------------------------
+   IMPORT‑TAB – render rows that come from the Google Sheet
+   -------------------------------------------------------------- */
+function renderImportTable(){
+    const tbody = document.getElementById('importTableBody');
+    if (records.length===0){
+        tbody.innerHTML = `
+            <tr id="import-empty">
+                <td colspan="7" class="px-4 py-12 text-center text-slate-400">
+                    <i class="fa-regular fa-folder-open text-3xl mb-2 opacity-50"></i>
+                    <p>No data loaded yet.</p>
+                </td>
+            </tr>`;
+        return;
+    }
+
+    tbody.innerHTML = '';
+    records.forEach(r=>{
+        const tr=document.createElement('tr');
+        tr.className="hover:bg-slate-50 transition-colors border-b border-slate-100";
+        tr.innerHTML=`
+            <td class="px-4 py-3 text-center font-medium text-slate-600">${r.sno}</td>
+            <td class="px-4 py-3"><span class="px-2 py-1 rounded text-xs font-medium ${r.side==='R/S'?'bg-blue-100 text-blue-700':'bg-purple-100 text-purple-700'}">${r.side}</span></td>
+            <td class="px-4 py-3 font-medium text-slate-700">${r.item}</td>
+            <td class="px-4 py-3 text-center"><span class="px-2 py-1 rounded text-xs font-bold ${r.step!=='-'?'bg-amber-100 text-amber-700':'text-slate-300'}">${r.step}</span></td>
+            <td class="px-4 py-3 text-slate-600 font-mono text-xs">${r.fromSt}</td>
+            <td class="px-4 py-3 text-slate-600 font-mono text-xs">${r.toSt}</td>
+            <td class="px-4 py-3 text-right font-bold text-emerald-600">${parseFloat(r.quantity).toFixed(2)}</td>`;
+        tbody.appendChild(tr);
+    });
+}
+
+/* --------------------------------------------------------------
+   EXPORT – CSV (unchanged)
+   -------------------------------------------------------------- */
+function exportToExcel(){
+    if (records.length===0){ alert('No data to export!'); return; }
+    const headers = ["S/No","Side","Item Description","Step","From","To","Numbers",
+                     "Length","Width 1","Width 2","Avg Width",
+                     "Height 1","Height 2","Avg Height","Quantity"];
+    const rows = records.map(r=>[
+        r.sno,r.side,r.item,r.step,r.fromSt,r.toSt,r.numbers,
+        r.length,r.width1,r.width2,r.avgWidth,
+        r.height1,r.height2,r.avgHeight,r.quantity
+    ]);
+    const csv = "data:text/csv;charset=utf-8,"
+                + headers.join(",") + "\n"
+                + rows.map(e=>e.join(",")).join("\n");
+    const link=document.createElement("a");
+    link.setAttribute("href", encodeURI(csv));
+    link.setAttribute("download","measurements_data.csv");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+/* --------------------------------------------------------------
+   GOOGLE SHEET SYNC LOGIC
+   -------------------------------------------------------------- */
+
+/* 1️⃣ Create a sheet */
+async function createSheet(sheetName){
+    try{
+        const resp = await fetch(SCRIPT_URL,{
+            method:'POST',
+            mode:'cors',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({
+                action:'create',
+                name:sheetName
+            })
+        });
+
+        const data = await resp.json();
+
+        if (data.status==='created'){
+            googleSheetId = data.sheetId;
+            localStorage.setItem('gsheetId',googleSheetId);
+            alert(`Google Sheet created – ID: ${googleSheetId}`);
+            document.getElementById('btn-sync-now').style.display='inline-block';
+        } else {
+            throw new Error(data.message||'unknown error');
+        }
+
+    }catch(err){
+        console.error(err);
+        alert('Failed to create Google Sheet – see console');
+    }
+}
+
+
+/* 2️⃣ Append rows */
+async function appendRowsToSheet(rowsArray){
+    if (!googleSheetId) return;
+
+    try{
+        const resp = await fetch(SCRIPT_URL,{
+            method:'POST',
+            mode:'cors',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({
+                action:'append',
+                sheetId:googleSheetId,
+                rows: rowsArray
+            })
+        });
+
+        const data = await resp.json();
+
+        if (data.status!=='ok'){
+            throw new Error(data.message||'append error');
+        }
+
+        rowsArray.forEach(row=>{
+            const rec = records.find(r=>r.id===row.id);
+            if (rec) rec.synced = true;
+        });
+
+    }catch(err){
+        console.warn('Sync failed – will retry later', err);
+    }
+}
+
+
+/* 3️⃣  Load data from the sheet (used by the Import tab) */
+async function loadFromSheet(){
+    if (!googleSheetId){
+        alert('No linked Google Sheet – create one first.');
+        return;
+    }
+    try{
+       const resp = await fetch(
+    `${SCRIPT_URL}?sheetId=${googleSheetId}`,
+    { method:'GET', mode:'cors' }
+);
+
+        const data = await resp.json();   // expects an array of objects with the same keys as our headers
+        if (Array.isArray(data)){
+            // replace local data with what we fetched
+            records = data.map((row,i)=>({
+                id: Date.now()+i,
+                sno: i+1,
+                side: row.Side,
+                item: row['Item Description'],
+                step: row.Step,
+                fromSt: row.From,
+                toSt: row.To,
+                numbers: row.Numbers,
+                length: row.Length,
+                width1: row['Width 1'],
+                width2: row['Width 2'],
+                avgWidth: row['Avg Width'],
+                height1: row['Height 1'],
+                height2: row['Height 2'],
+                avgHeight: row['Avg Height'],
+                quantity: row.Quantity,
+                synced:true
+            }));
+            renderTable();
+            renderImportTable();
+            alert('Data loaded from Google Sheet.');
+        }else{
+            throw new Error('Unexpected response');
+        }
+    }catch(err){
+        console.error(err);
+        alert('Failed to load data – see console');
+    }
+}
+
+/* 4️⃣  Auto‑sync every 20 seconds (only for unsynced rows) */
+function startAutoSync(){
+    setInterval(()=>{
+        const unsynced = records.filter(r=>!r.synced);
+        if (unsynced.length && googleSheetId){
+            appendRowsToSheet(unsynced);
+        }
+    },20000); // 20 000 ms = 20 s
+}
+
+/* 5️⃣  Sync‑when‑online  */
+window.addEventListener('online',()=>{ 
+    const unsynced = records.filter(r=>!r.synced);
+    if (unsynced.length && googleSheetId){
+        appendRowsToSheet(unsynced);
+    }
+});
+
+/* --------------------------------------------------------------
+   BUTTON HANDLERS (Sync & Create Sheet)
+   -------------------------------------------------------------- */
+document.getElementById('btn-sync-create').addEventListener('click', async()=>{
+    const name = prompt('Enter a name for the Google Sheet that will store your measurements:');
+    if (name && name.trim()){
+        await createSheet(name.trim());
+    }
+});
+
+document.getElementById('btn-sync-now').addEventListener('click', async()=>{
+    if (!googleSheetId){
+        alert('No sheet linked yet – create one first.');
+        return;
+    }
+    const unsynced = records.filter(r=>!r.synced);
+    if (unsynced.length){
+        await appendRowsToSheet(unsynced);
+        alert('All pending rows have been sent to the Google Sheet.');
+    }else{
+        alert('Everything is already in sync.');
+    }
+});
+
+/* --------------------------------------------------------------
+   INPUT LISTENERS – length auto‑calc & qty recalc
+   -------------------------------------------------------------- */
+document.getElementById('length').addEventListener('input',function(){
+    this.dataset.auto='false';
+    calculateQty();
+});
+document.getElementById('fromSt').addEventListener('input',function(){
+    document.getElementById('length').dataset.auto='true';
+    parseStationsToLength();
+    calculateQty();
+});
+document.getElementById('toSt').addEventListener('input',function(){
+    document.getElementById('length').dataset.auto='true';
+    parseStationsToLength();
+    calculateQty();
+});
+document.getElementById('fromSt').addEventListener('blur',parseStationsToLength);
+document.getElementById('toSt').addEventListener('blur',parseStationsToLength);
+
+/* --------------------------------------------------------------
+   INITIALISATION
+   -------------------------------------------------------------- */
+window.addEventListener('load',()=>{
+    // remember a sheet that was already created in a previous session
+    const saved = localStorage.getItem('gsheetId');
+    if (saved){
+        googleSheetId = saved;
+        document.getElementById('btn-sync-now').style.display='inline-block';
+    }
+    startAutoSync();            // start the 20‑second timer
+});
+</script>
+</body>
+</html>
